@@ -5,9 +5,18 @@ require File.expand_path('../../fixtures/test_queue_settings', __FILE__)
 
 describe "Backburner::Workers::Threading worker" do
   before do
+    @prev_term_trap = Signal.trap('TERM', 'DEFAULT')
+    Signal.trap('TERM', @prev_term_trap)
+    @prev_int_trap = Signal.trap('INT', 'DEFAULT')
+    Signal.trap('INT', @prev_int_trap)
     Backburner.default_queues.clear
     @worker_class = Backburner::Workers::Threading
     @worker_class.shutdown_timeout = 2
+  end
+
+  after do
+    Signal.trap('TERM', @prev_term_trap) if @prev_term_trap
+    Signal.trap('INT', @prev_int_trap) if @prev_int_trap
   end
 
   describe "for prepare method" do
@@ -232,7 +241,13 @@ describe "Backburner::Workers::Threading worker" do
       stuck_pool.expects(:kill).once
 
       worker.instance_variable_set(:@thread_pools, { "a" => done_pool, "b" => stuck_pool })
-      out = capture_stdout { worker.shutdown_threadpools }
+      out = capture_stdout do
+        begin
+          worker.shutdown_threadpools
+        rescue Interrupt
+          flunk "Interrupt escaped shutdown_threadpools"
+        end
+      end
       assert_match(/graceful shutdown aborted, shutting down immediately/, out)
     ensure
       worker.connection.close if worker && worker.connection
@@ -241,8 +256,6 @@ describe "Backburner::Workers::Threading worker" do
     it 'writes the signal to self_write before shutdown and raises Interrupt on a second signal' do
       prev_term = Signal.trap('TERM', 'DEFAULT')
       Signal.trap('TERM', prev_term)
-      prev_int = Signal.trap('INT', 'DEFAULT')
-      Signal.trap('INT', prev_int)
 
       worker = @worker_class.new(["threaded-signal:1"])
       term_handler = Signal.trap('TERM', 'DEFAULT')
@@ -261,8 +274,6 @@ describe "Backburner::Workers::Threading worker" do
         end
       end
     ensure
-      Signal.trap('TERM', prev_term) if prev_term
-      Signal.trap('INT', prev_int) if prev_int
       worker.self_read.close if worker && worker.self_read && !worker.self_read.closed?
       worker.self_write.close if worker && worker.self_write && !worker.self_write.closed?
       worker.connection.close if worker && worker.connection
