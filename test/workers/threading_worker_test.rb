@@ -5,18 +5,9 @@ require File.expand_path('../../fixtures/test_queue_settings', __FILE__)
 
 describe "Backburner::Workers::Threading worker" do
   before do
-    @prev_term_trap = Signal.trap('TERM', 'DEFAULT')
-    Signal.trap('TERM', @prev_term_trap)
-    @prev_int_trap = Signal.trap('INT', 'DEFAULT')
-    Signal.trap('INT', @prev_int_trap)
     Backburner.default_queues.clear
     @worker_class = Backburner::Workers::Threading
     @worker_class.shutdown_timeout = 2
-  end
-
-  after do
-    Signal.trap('TERM', @prev_term_trap) if @prev_term_trap
-    Signal.trap('INT', @prev_int_trap) if @prev_int_trap
   end
 
   describe "for prepare method" do
