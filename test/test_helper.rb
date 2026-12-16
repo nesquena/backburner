@@ -53,6 +53,23 @@ class MiniTest::Spec
   alias :assert_not_nil   :refute_nil
   alias :assert_not_equal :refute_equal
 
+  # Workers install TERM/INT traps when initialized; save and restore them around
+  # every test so no worker test leaves its trap proc behind for later tests.
+  def before_setup
+    super
+    @prev_term_trap = Signal.trap('TERM', 'DEFAULT')
+    Signal.trap('TERM', @prev_term_trap)
+    @prev_int_trap = Signal.trap('INT', 'DEFAULT')
+    Signal.trap('INT', @prev_int_trap)
+  end
+
+  def after_teardown
+    super
+  ensure
+    Signal.trap('TERM', @prev_term_trap) if defined?(@prev_term_trap) && @prev_term_trap
+    Signal.trap('INT', @prev_int_trap) if defined?(@prev_int_trap) && @prev_int_trap
+  end
+
   # assert_same_elements([:a, :b, :c], [:c, :a, :b]) => passes
   def assert_same_elements(a1, a2, msg = nil)
     [:select, :inject, :size].each do |m|
