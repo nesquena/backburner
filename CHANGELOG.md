@@ -3,7 +3,7 @@
 ## Unreleased
 
 * **Behaviour change:** `backburner -r PATH` (including with `-d`) now prints an error naming the path to stderr and exits non-zero without starting a worker or writing a pid file when `PATH` does not exist; before, it silently loaded nothing and started a worker. `-k` still stops a daemon regardless of `-r`, and omitting `-r` behaves as before. **What to do:** remove `-r` (or fix the path) in any script that passes a non-existent `-r` path to `backburner`
-* Fix `NoMethodError` (`undefined method 'chr' for nil`) for a queue or job class name that starts with a hyphen or has two in a row. A leading hyphen is ignored, as a trailing one already was, so `-foo` uses the tube for `foo`. Hyphens in a row inside a name are kept, so `foo--bar` uses the same tube as `foo__bar`. Other names keep their tubes (#215)
+* Fix `NoMethodError` (`undefined method 'chr' for nil`) for a queue or job class name that starts with a hyphen or has two in a row. A leading hyphen is ignored, as a trailing one already was, so `-foo` uses the tube for `foo`. Hyphens in a row inside a queue name are kept, so `foo--bar` uses the same tube as `foo__bar` (in a job class name they are ignored). Other names keep their tubes (#215)
 
 ## Version 1.9.2 (Dec 2 2026)
 
