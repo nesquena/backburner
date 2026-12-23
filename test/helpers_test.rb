@@ -85,7 +85,9 @@ describe "Backburner::Helpers module" do
 
     it "supports queue names with leading or consecutive hyphens" do
       assert_equal "test.foo.job.foo", expand_tube_name("-foo")
+      assert_equal "test.foo.job.foo", expand_tube_name("--foo")
       assert_equal "test.foo.job.foo--bar", expand_tube_name("foo--bar")
+      assert_equal "test.foo.job.foo---bar", expand_tube_name("foo---bar")
       assert_equal "test.foo.job.foo", expand_tube_name("foo--:3:100")
     end
 
