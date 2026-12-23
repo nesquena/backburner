@@ -125,6 +125,15 @@ describe "Backburner::CLI" do
     assert_equal 'loaded', File.read(marker)
   end
 
+  it "loads a plain Ruby file given by bare name with -r from its folder" do
+    marker = File.join(@dir, 'loaded.txt')
+    File.write(File.join(@dir, 'worker_env.rb'), "File.write(#{marker.inspect}, 'loaded'); exit 0\n")
+
+    _out, err, status = run_cli('-r', 'worker_env.rb')
+    assert status.success?, "expected bare-name -r file to load, stderr: #{err}"
+    assert_equal 'loaded', File.read(marker)
+  end
+
   it "loads a Rails-shaped directory given with -r (including relative path)" do
     app_dir = File.join(@dir, 'rails_app')
     FileUtils.mkdir_p(File.join(app_dir, 'config'))
@@ -141,6 +150,11 @@ describe "Backburner::CLI" do
       :env => { 'RAILS_ENV' => nil }, :load_path => [@lib, stub_lib])
     assert status.success?, "expected Rails dir to load, stderr: #{err}"
     assert_equal 'staging', File.read(marker)
+
+    _out, err, status = run_cli('-r', './rails_app', '-e', 'production',
+      :env => { 'RAILS_ENV' => 'custom' }, :load_path => [@lib, stub_lib])
+    assert status.success?, "expected Rails dir to load with existing RAILS_ENV, stderr: #{err}"
+    assert_equal 'custom', File.read(marker)
   end
 
   it "loads a Padrino-shaped directory given with -r (including relative path)" do
@@ -153,6 +167,10 @@ describe "Backburner::CLI" do
     _out, err, status = run_cli('-r', './padrino_app', '-e', 'production', :env => { 'RACK_ENV' => nil })
     assert status.success?, "expected Padrino dir to load, stderr: #{err}"
     assert_equal './padrino_app:production', File.read(marker)
+
+    _out, err, status = run_cli('-r', './padrino_app', '-e', 'production', :env => { 'RACK_ENV' => 'custom' })
+    assert status.success?, "expected Padrino dir to load with existing RACK_ENV, stderr: #{err}"
+    assert_equal './padrino_app:custom', File.read(marker)
   end
 
   it "loads the app in the current folder without -r" do
