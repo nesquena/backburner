@@ -674,7 +674,7 @@ backburner -r "$path"
 
 ##### Load an environment (`-e`)
 
-Use the `-e` flag to control which environment your app should use:
+Use the `-e` flag to control which environment your Rails or Padrino app should use. It sets `RAILS_ENV` for a Rails app and `RACK_ENV` for a Padrino app, unless that variable is already set. It has no effect when `-r` points to a Ruby file: set the environment variables your file reads instead.
 
 ```ruby
 environment="production"  
