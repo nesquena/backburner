@@ -17,13 +17,14 @@ module Backburner
           options[:environment] = environment
         end
       end
+      # Checked before anything starts, so that with -d the error reaches the caller. With -u or -G
+      # the path may be one that only they can read: load_environment checks it after the switch.
       runner.verify_options_hook = lambda do |opts|
-        next if opts.fetch(:kill, false) != false
-        verify_require_path(opts[:require], opts[:user] || opts[:group])
+        next if opts.fetch(:kill, false) != false || opts[:user] || opts[:group]
+        nothing_to_load(opts[:require]) if opts[:require] && !environment_type(opts[:require])
       end
       runner.execute do |opts|
         queues = (opts[:queues] ? opts[:queues].split(',') : nil) rescue nil
-        verify_require_path(opts[:require]) # now as the -u user, if any
         load_environment(opts[:require], opts[:environment])
         Backburner.work(queues)
       end
@@ -31,21 +32,13 @@ module Backburner
 
     protected
 
-      # Exits with an error if the -r path isn't there. Before dante switches to -u or -G
-      # (switching), a path this user can't reach may be one that they can.
-      def self.verify_require_path(path, switching = false)
-        File.stat(path) if path
-      rescue SystemCallError => ex
-        return if switching && ex.is_a?(Errno::EACCES)
-        abort "Backburner: require path does not exist or can't be read: #{path}"
-      end
-
       def self.load_environment(file = nil, environment = nil)
-        file ||= "."
-        if File.directory?(file) && File.exist?(File.expand_path("#{file}/config/environment.rb"))
+        path = file || "."
+        case environment_type(path)
+        when :rails
           ENV["RAILS_ENV"] = environment if environment && ENV["RAILS_ENV"].nil?
           require "rails"
-          require File.expand_path("#{file}/config/environment.rb")
+          require File.expand_path("#{path}/config/environment.rb")
           if defined?(::Rails) && ::Rails.respond_to?(:application)
             # Rails 3
             ::Rails.application.eager_load!
@@ -54,13 +47,30 @@ module Backburner
             $rails_rake_task = false
             ::Rails::Initializer.run :load_application_classes
           end
-        elsif File.directory?(file) && File.exist?(File.expand_path("#{file}/config/boot.rb"))
+        when :padrino
           ENV["RACK_ENV"] = environment if environment && ENV["RACK_ENV"].nil?
-          ENV["PADRINO_ROOT"] = file
-          require File.expand_path("#{file}/config/boot.rb")
-        elsif File.file?(file)
-          require File.expand_path(file)
+          ENV["PADRINO_ROOT"] = path
+          require File.expand_path("#{path}/config/boot.rb")
+        when :file
+          require File.expand_path(path)
+        else
+          nothing_to_load(file) if file
         end
+      end
+
+      # What load_environment finds at path, or nil
+      def self.environment_type(path)
+        if File.file?(path)
+          :file
+        elsif File.directory?(path) && File.exist?(File.expand_path("#{path}/config/environment.rb"))
+          :rails
+        elsif File.directory?(path) && File.exist?(File.expand_path("#{path}/config/boot.rb"))
+          :padrino
+        end
+      end
+
+      def self.nothing_to_load(path)
+        abort "Backburner: nothing to load at #{path} (-r takes a Ruby file, or the folder of a Rails or Padrino app)"
       end
 
   end
