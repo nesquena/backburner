@@ -44,7 +44,7 @@ describe "Backburner::Helpers module" do
 
     it "should handle leading and consecutive hyphens" do
       assert_equal "foo", dasherize("-foo")
-      assert_equal "foo-bar", dasherize("foo--bar")
+      assert_equal "foo--bar", dasherize("foo--bar")
     end
   end # dasherize
 
@@ -85,7 +85,14 @@ describe "Backburner::Helpers module" do
 
     it "supports queue names with leading or consecutive hyphens" do
       assert_equal "test.foo.job.foo", expand_tube_name("-foo")
-      assert_equal "test.foo.job.foo-bar", expand_tube_name("foo--bar")
+      assert_equal "test.foo.job.foo--bar", expand_tube_name("foo--bar")
+      assert_equal "test.foo.job.foo", expand_tube_name("foo--:3:100")
+    end
+
+    it "keeps the name of a tube that has consecutive hyphens" do
+      tube_name = expand_tube_name("foo__bar")
+      assert_equal "test.foo.job.foo--bar", tube_name
+      assert_equal tube_name, expand_tube_name(tube_name)
     end
 
     it "supports qualified strings" do

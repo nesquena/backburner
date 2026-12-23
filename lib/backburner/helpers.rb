@@ -31,8 +31,11 @@ module Backburner
     # @example
     #   dasherize('JobName') # => "job-name"
     #
+    # Two or more hyphens inside a name are kept, so the tube that 'foo__bar' gives, foo--bar, keeps its
+    # name when given as a queue name.
     def dasherize(word)
-      classify(word).to_s.gsub(/::/, '/').
+      word = word.to_s.gsub(/(?<=[^-])--+(?=[^-:])/) { |hyphens| '_' * hyphens.size } # classify drops hyphens
+      classify(word).gsub(/::/, '/').
             gsub(/([A-Z]+)([A-Z][a-z])/,'\1_\2').
             gsub(/([a-z\d])([A-Z])/,'\1_\2').
             tr("_", "-").downcase

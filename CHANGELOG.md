@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-* Fix `NoMethodError` (`undefined method 'chr' for nil`) for a queue or job class name that starts with a hyphen or has two in a row: the extra hyphens are ignored, as a trailing one already was, so `-foo` uses the tube for `foo` and `foo--bar` the tube for `foo-bar`. Other names keep their tubes (#215)
+* Fix `NoMethodError` (`undefined method 'chr' for nil`) for a queue or job class name that starts with a hyphen or has two in a row. A leading hyphen is ignored, as a trailing one already was, so `-foo` uses the tube for `foo`. Hyphens in a row inside a name are kept, so `foo--bar` uses the same tube as `foo__bar`. Other names keep their tubes (#215)
 
 ## Version 1.9.2 (Dec 2 2026)
 
