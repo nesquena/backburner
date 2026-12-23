@@ -24,11 +24,11 @@ describe "Backburner::CLI" do
     FileUtils.rm_rf(@dir) if @dir && File.exist?(@dir)
   end
 
-  def run_cli(*args, env: {}, load_path: [@lib], timeout: 20)
+  def run_cli(*args, env: {}, load_path: [@lib], chdir: @dir, timeout: 20)
     cmd = [RbConfig.ruby, *load_path.flat_map { |dir| ['-I', dir] }, @bin, *args]
     stdout = stderr = nil
     status = nil
-    Open3.popen3(env, *cmd, :chdir => @dir) do |stdin, out, err, wait_thr|
+    Open3.popen3(env, *cmd, :chdir => chdir) do |stdin, out, err, wait_thr|
       stdin.close
       out_t = Thread.new { out.read }
       err_t = Thread.new { err.read }
@@ -91,21 +91,21 @@ describe "Backburner::CLI" do
       File.singleton_class.prepend(Module.new { def file?(path) path != $hidden && super end })
       Dante::Runner.prepend(Module.new { def switch_user(*) $hidden = nil end })
     RUBY
-    env = { 'RUBYOPT' => "-r#{File.join(@dir, 'hide_app.rb')} #{ENV['RUBYOPT']}" }
+    hide = { :env => { 'RUBYOPT' => "-rhide_app #{ENV['RUBYOPT']}" }, :load_path => [@lib, @dir] }
 
     [%w(-u nobody), %w(-G nogroup)].each do |switch|
-      out, err, status = run_cli('-r', app, *switch, :env => env)
+      out, err, status = run_cli('-r', app, *switch, **hide)
       assert status.success?, "expected the app to load with #{switch}, stderr: #{err}"
       assert_includes out, 'loaded'
     end
 
-    out, err, status = run_cli('-r', app, :env => env)
+    out, err, status = run_cli('-r', app, **hide)
     refute status.success?, "expected non-zero exit status without -u"
     assert_includes err, app
     refute_includes out, 'loaded'
 
     File.delete(app)
-    _out, err, status = run_cli('-r', app, '-u', 'nobody', :env => env)
+    _out, err, status = run_cli('-r', app, '-u', 'nobody', **hide)
     refute status.success?, "expected non-zero exit status when the -u user finds nothing there"
     assert_includes err, app
   end
@@ -134,6 +134,8 @@ describe "Backburner::CLI" do
     marker = File.join(@dir, 'rails_loaded.txt')
     File.write(File.join(app_dir, 'config', 'environment.rb'),
       "File.write(#{marker.inspect}, ENV['RAILS_ENV'].to_s); exit 0\n")
+    # Rails apps have this file too, which alone would make it a Padrino app
+    File.write(File.join(app_dir, 'config', 'boot.rb'), "abort 'loaded as a Padrino app'\n")
 
     _out, err, status = run_cli('-r', './rails_app', '-e', 'staging',
       :env => { 'RAILS_ENV' => nil }, :load_path => [@lib, stub_lib])
@@ -151,5 +153,14 @@ describe "Backburner::CLI" do
     _out, err, status = run_cli('-r', './padrino_app', '-e', 'production', :env => { 'RACK_ENV' => nil })
     assert status.success?, "expected Padrino dir to load, stderr: #{err}"
     assert_equal './padrino_app:production', File.read(marker)
+  end
+
+  it "loads the app in the current folder without -r" do
+    FileUtils.mkdir_p(File.join(@dir, 'app', 'config'))
+    File.write(File.join(@dir, 'app', 'config', 'boot.rb'), "puts 'loaded'; exit 0\n")
+
+    out, err, status = run_cli(:chdir => File.join(@dir, 'app'))
+    assert status.success?, "expected the app to load, stderr: #{err}"
+    assert_includes out, 'loaded'
   end
 end
