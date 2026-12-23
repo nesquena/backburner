@@ -24,11 +24,11 @@ describe "Backburner::CLI" do
     FileUtils.rm_rf(@dir) if @dir && File.exist?(@dir)
   end
 
-  def run_cli(*args, chdir: @dir, timeout: 20)
-    cmd = [RbConfig.ruby, '-I', @lib, @bin, *args]
+  def run_cli(*args, env: {}, load_path: [@lib], timeout: 20)
+    cmd = [RbConfig.ruby, *load_path.flat_map { |dir| ['-I', dir] }, @bin, *args]
     stdout = stderr = nil
     status = nil
-    Open3.popen3(*cmd, :chdir => chdir) do |stdin, out, err, wait_thr|
+    Open3.popen3(env, *cmd, :chdir => @dir) do |stdin, out, err, wait_thr|
       stdin.close
       out_t = Thread.new { out.read }
       err_t = Thread.new { err.read }
@@ -100,14 +100,9 @@ describe "Backburner::CLI" do
     File.write(File.join(app_dir, 'config', 'environment.rb'),
       "File.write(#{marker.inspect}, ENV['RAILS_ENV'].to_s); exit 0\n")
 
-    cmd = [RbConfig.ruby, '-I', @lib, '-I', stub_lib, @bin, '-r', './rails_app', '-e', 'staging']
-    env = { 'RAILS_ENV' => nil }
-    Open3.popen3(env, *cmd, :chdir => @dir) do |stdin, out, err, wait_thr|
-      stdin.close
-      _o, e = out.read, err.read
-      assert wait_thr.join(20), "Rails -r CLI timed out"
-      assert wait_thr.value.success?, "expected Rails dir to load, stderr: #{e}"
-    end
+    _out, err, status = run_cli('-r', './rails_app', '-e', 'staging',
+      :env => { 'RAILS_ENV' => nil }, :load_path => [@lib, stub_lib])
+    assert status.success?, "expected Rails dir to load, stderr: #{err}"
     assert_equal 'staging', File.read(marker)
   end
 
@@ -118,14 +113,8 @@ describe "Backburner::CLI" do
     File.write(File.join(app_dir, 'config', 'boot.rb'),
       "File.write(#{marker.inspect}, [ENV['PADRINO_ROOT'], ENV['RACK_ENV']].join(':')); exit 0\n")
 
-    cmd = [RbConfig.ruby, '-I', @lib, @bin, '-r', './padrino_app', '-e', 'production']
-    env = { 'RACK_ENV' => nil }
-    Open3.popen3(env, *cmd, :chdir => @dir) do |stdin, out, err, wait_thr|
-      stdin.close
-      _o, e = out.read, err.read
-      assert wait_thr.join(20), "Padrino -r CLI timed out"
-      assert wait_thr.value.success?, "expected Padrino dir to load, stderr: #{e}"
-    end
+    _out, err, status = run_cli('-r', './padrino_app', '-e', 'production', :env => { 'RACK_ENV' => nil })
+    assert status.success?, "expected Padrino dir to load, stderr: #{err}"
     assert_equal './padrino_app:production', File.read(marker)
   end
 end
