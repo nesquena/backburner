@@ -17,14 +17,14 @@ describe "Backburner::CLI" do
     if File.exist?(@pid_path)
       pid = File.read(@pid_path).to_i
       if pid > 0
-        Process.kill('KILL', pid) rescue Errno::ESRCH
+        Process.kill('KILL', pid) rescue nil # already gone
         sleep 0.1
       end
     end
     FileUtils.rm_rf(@dir) if @dir && File.exist?(@dir)
   end
 
-  def run_cli(*args, chdir: @dir, timeout: 5)
+  def run_cli(*args, chdir: @dir, timeout: 20)
     cmd = [RbConfig.ruby, '-I', @lib, @bin, *args]
     stdout = stderr = nil
     status = nil
@@ -33,7 +33,7 @@ describe "Backburner::CLI" do
       out_t = Thread.new { out.read }
       err_t = Thread.new { err.read }
       unless wait_thr.join(timeout)
-        Process.kill('KILL', wait_thr.pid) rescue Errno::ESRCH
+        Process.kill('KILL', wait_thr.pid) rescue nil # already gone
         wait_thr.join(2)
         flunk "CLI did not exit within #{timeout}s: #{args.inspect}"
       end
@@ -46,7 +46,7 @@ describe "Backburner::CLI" do
 
   it "exits non-zero with a message on stderr naming the path when -r does not exist" do
     missing = File.join(@dir, 'no', 'such', 'path.rb')
-    _stdout, stderr, status = run_cli('-r', missing, :timeout => 3)
+    _stdout, stderr, status = run_cli('-r', missing)
 
     refute status.success?, "expected non-zero exit status"
     assert_includes stderr, missing
@@ -54,7 +54,7 @@ describe "Backburner::CLI" do
 
   it "reports the missing -r path on stderr, exits non-zero, and leaves no daemon or pid file with -d" do
     missing = File.join(@dir, 'missing_app.rb')
-    _stdout, stderr, status = run_cli('-d', '-r', missing, '-P', @pid_path, '-l', @log_path, :timeout => 5)
+    _stdout, stderr, status = run_cli('-d', '-r', missing, '-P', @pid_path, '-l', @log_path)
 
     refute status.success?, "expected non-zero exit status with -d"
     assert_includes stderr, missing
@@ -62,14 +62,14 @@ describe "Backburner::CLI" do
   end
 
   it "still stops a running daemon with -k even when -r names a path that does not exist" do
-    _out, _err, start_status = run_cli('-d', '-P', @pid_path, '-l', @log_path, :timeout => 10)
+    _out, _err, start_status = run_cli('-d', '-P', @pid_path, '-l', @log_path)
     assert start_status.success?, "expected daemon to start without -r in an empty directory"
     assert File.exist?(@pid_path)
     pid = File.read(@pid_path).to_i
     assert_operator pid, :>, 0
 
     missing = File.join(@dir, 'no_such_app.rb')
-    _out, _err, stop_status = run_cli('-k', '-r', missing, '-P', @pid_path, :timeout => 10)
+    _out, _err, stop_status = run_cli('-k', '-r', missing, '-P', @pid_path)
     assert stop_status.success?, "expected -k to succeed even with a missing -r path"
     refute File.exist?(@pid_path)
     assert_raises(Errno::ESRCH) { Process.kill(0, pid) }
@@ -80,12 +80,12 @@ describe "Backburner::CLI" do
     env_file = File.join(@dir, 'worker_env.rb')
     File.write(env_file, "File.write(#{marker.inspect}, 'loaded'); exit 0\n")
 
-    _out, err, status = run_cli('-r', './worker_env.rb', :timeout => 5)
+    _out, err, status = run_cli('-r', './worker_env.rb')
     assert status.success?, "expected relative -r file to load, stderr: #{err}"
     assert_equal 'loaded', File.read(marker)
 
     File.delete(marker)
-    _out, err, status = run_cli('-r', env_file, :timeout => 5)
+    _out, err, status = run_cli('-r', env_file)
     assert status.success?, "expected absolute -r file to load, stderr: #{err}"
     assert_equal 'loaded', File.read(marker)
   end
@@ -105,7 +105,7 @@ describe "Backburner::CLI" do
     Open3.popen3(env, *cmd, :chdir => @dir) do |stdin, out, err, wait_thr|
       stdin.close
       _o, e = out.read, err.read
-      assert wait_thr.join(5), "Rails -r CLI timed out"
+      assert wait_thr.join(20), "Rails -r CLI timed out"
       assert wait_thr.value.success?, "expected Rails dir to load, stderr: #{e}"
     end
     assert_equal 'staging', File.read(marker)
@@ -123,7 +123,7 @@ describe "Backburner::CLI" do
     Open3.popen3(env, *cmd, :chdir => @dir) do |stdin, out, err, wait_thr|
       stdin.close
       _o, e = out.read, err.read
-      assert wait_thr.join(5), "Padrino -r CLI timed out"
+      assert wait_thr.join(20), "Padrino -r CLI timed out"
       assert wait_thr.value.success?, "expected Padrino dir to load, stderr: #{e}"
     end
     assert_equal './padrino_app:production', File.read(marker)

@@ -665,7 +665,7 @@ backburner -q send_mail,create_thumbnail # You may need to use `bundle exec`
 
 ##### Boot an app (`-r`)
 
-Load an app with the `-r` flag. Backburner supports automatic loading for both Rails and Padrino apps when started from their root folder. However, you may point to a specific app's root (or a Ruby file) using this flag, which is very useful when running workers from a service script. If the path given to `-r` does not exist, `backburner` prints an error to stderr and exits non-zero without starting a worker (except with `-k`, which still stops a daemon).
+Load an app with the `-r` flag. Backburner supports automatic loading for both Rails and Padrino apps when started from their root folder. However, you may point to a specific app's root (or a Ruby file) using this flag, which is very useful when running workers from a service script. If the path doesn't exist, `backburner` prints an error and exits without starting a worker.
 
 ```ruby
 path="/var/www/my-app/current"
