@@ -317,7 +317,7 @@ Now all calls to the `activate` method on a `User` instance will be async with t
 
 #### A Note About Auto-Async
 
-Because an async proxy is injected and used in place of the original method, you must not rely on the return value of the method. Using the example `User` class above, if my `send_welcome_email` returned the status of an email submission and I relied on that to take some further action, I will be surprised after rewiring things with `handle_asynchronously` because the async proxy actually returns the (boolean) result of `Backburner::Worker.enqueue`.
+Because an async proxy is injected and used in place of the original method, you must not rely on the return value of the method. Using the example `User` class above, if my `send_welcome_email` returned the status of an email submission and I relied on that to take some further action, I will be surprised after rewiring things with `handle_asynchronously` because the async proxy actually returns the result of `Backburner::Worker.enqueue` (the beanstalkd response hash, or `nil` if a `before_enqueue` or `after_enqueue` hook returned `false`; the job is still enqueued when it was `after_enqueue`).
 
 ### Working Jobs
 

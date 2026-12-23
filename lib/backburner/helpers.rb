@@ -23,7 +23,7 @@ module Backburner
     #   classify('job-name') # => 'JobName'
     #
     def classify(dashed_word)
-      dashed_word.to_s.split('-').each { |part| part[0] = part[0].chr.upcase }.join
+      dashed_word.to_s.split('-').each { |part| part[0] = part[0].chr.upcase unless part.empty? }.join
     end
 
     # Given a class, dasherizes the name, used for getting tube names
@@ -31,8 +31,11 @@ module Backburner
     # @example
     #   dasherize('JobName') # => "job-name"
     #
+    # Two or more hyphens inside a name are kept, so the tube that 'foo__bar' gives, foo--bar, keeps its
+    # name when given as a queue name.
     def dasherize(word)
-      classify(word).to_s.gsub(/::/, '/').
+      word = word.to_s.gsub(/(?<=[^-])--+(?=[^-:])/) { |hyphens| '_' * hyphens.size } # classify drops hyphens
+      classify(word).gsub(/::/, '/').
             gsub(/([A-Z]+)([A-Z][a-z])/,'\1_\2').
             gsub(/([a-z\d])([A-Z])/,'\1_\2').
             tr("_", "-").downcase

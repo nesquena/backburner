@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+* Fix `NoMethodError` (`undefined method 'chr' for nil`) for a queue or job class name that starts with a hyphen or has two in a row. A leading hyphen is ignored, as a trailing one already was, so `-foo` uses the tube for `foo`. Hyphens in a row inside a name are kept, so `foo--bar` uses the same tube as `foo__bar`. Other names keep their tubes (#215)
+
 ## Version 1.9.2 (Dec 2 2026)
 
 * Fix Active Job jobs ignoring their class's `queue_respond_timeout` on Rails 7.2 and newer when, without Bundler, Active Job is required before backburner (`require 'rails/all'` or `require 'active_job'`, then `require 'backburner'`): Active Job's own adapter loaded instead of this gem's, so every job got `config.respond_timeout` as its TTR. `require 'backburner'` now loads this gem's adapter, unless Active Job has already loaded its own. Nothing changes on Rails before 7.2. An app without Bundler that never requires backburner itself still gets Active Job's adapter: add `require 'backburner'` (#207)

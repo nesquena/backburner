@@ -270,4 +270,37 @@ describe "Backburner::Workers::Threading worker" do
       worker.connection.close if worker && worker.connection
     end
   end
+
+  describe 'reconnecting' do
+    it 're-watches the thread pool tube when a thread connection reconnects' do
+      worker = @worker_class.new(["threaded-reconnect:1"])
+      worker.exit_on_shutdown = false
+      conns = []
+      ready = Queue.new
+      worker.define_singleton_method(:new_connection) do
+        conn = super()
+        conns << conn
+        conn
+      end
+      worker.define_singleton_method(:work_one_job) do |_conn|
+        ready << true
+        sleep 0.05
+      end
+
+      capture_stdout do
+        worker.start(false)
+        ready.pop
+        conn = conns.first
+        conn.reconnect!
+        assert_equal ["demo.test.threaded-reconnect"], conn.tubes.watched.map(&:name)
+      end
+    ensure
+      if worker
+        capture_stdout { worker.shutdown } if worker.instance_variable_get(:@thread_pools)
+        worker.self_read.close if worker.self_read && !worker.self_read.closed?
+        worker.self_write.close if worker.self_write && !worker.self_write.closed?
+        worker.connection.close if worker.connection
+      end
+    end
+  end
 end
