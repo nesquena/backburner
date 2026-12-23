@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+* Fix `NoMethodError` in `Helpers#classify` (called by `dasherize`, `expand_tube_name`, and `constant_names`) when a queue or class name has a leading or consecutive hyphen (e.g. `"-foo"` or `"foo--bar"`): empty hyphen-separated segments are skipped, so `"-foo"` maps to `"foo"` and `"foo--bar"` maps to `"foo-bar"` (sharing tubes with `"foo"` and `"foo-bar"` respectively, as `dasherize` already does for trailing hyphens and underscores)
+
 ## Version 1.9.2 (Dec 2 2026)
 
 * Fix Active Job jobs ignoring their class's `queue_respond_timeout` on Rails 7.2 and newer when, without Bundler, Active Job is required before backburner (`require 'rails/all'` or `require 'active_job'`, then `require 'backburner'`): Active Job's own adapter loaded instead of this gem's, so every job got `config.respond_timeout` as its TTR. `require 'backburner'` now loads this gem's adapter, unless Active Job has already loaded its own. Nothing changes on Rails before 7.2. An app without Bundler that never requires backburner itself still gets Active Job's adapter: add `require 'backburner'` (#207)

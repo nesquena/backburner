@@ -11,6 +11,12 @@ describe "Backburner::Helpers module" do
     it "should not affect existing classified strings" do
       assert_equal "Foo::BarBaz", classify("Foo::BarBaz")
     end
+
+    it "should ignore leading and consecutive hyphens" do
+      assert_equal "Foo", classify("-foo")
+      assert_equal "FooBar", classify("foo--bar")
+      assert_equal "FooBar", classify("-foo--bar-")
+    end
   end # classify
 
   describe "for constantize method" do
@@ -34,6 +40,11 @@ describe "Backburner::Helpers module" do
 
     it "should properly convert class to dash with namespace" do
       assert_equal "foo/bar-baz", dasherize("Foo::BarBaz")
+    end
+
+    it "should handle leading and consecutive hyphens" do
+      assert_equal "foo", dasherize("-foo")
+      assert_equal "foo-bar", dasherize("foo--bar")
     end
   end # dasherize
 
@@ -71,6 +82,11 @@ describe "Backburner::Helpers module" do
     it "supports base strings" do
       assert_equal "test.foo.job.email/send-news", expand_tube_name("email/send_news")
     end # simple string
+
+    it "supports queue names with leading or consecutive hyphens" do
+      assert_equal "test.foo.job.foo", expand_tube_name("-foo")
+      assert_equal "test.foo.job.foo-bar", expand_tube_name("foo--bar")
+    end
 
     it "supports qualified strings" do
       assert_equal "test.foo.job.email/send-news", expand_tube_name("test.foo.job.email/send_news")

@@ -23,7 +23,7 @@ module Backburner
     #   classify('job-name') # => 'JobName'
     #
     def classify(dashed_word)
-      dashed_word.to_s.split('-').each { |part| part[0] = part[0].chr.upcase }.join
+      dashed_word.to_s.split('-').each { |part| part[0] = part[0].chr.upcase unless part.empty? }.join
     end
 
     # Given a class, dasherizes the name, used for getting tube names
