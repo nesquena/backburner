@@ -19,17 +19,26 @@ module Backburner
       end
       runner.verify_options_hook = lambda do |opts|
         next if opts.fetch(:kill, false) != false
-        req = opts[:require]
-        abort "Backburner: require path does not exist: #{req}" if req && !File.exist?(req)
+        verify_require_path(opts[:require], opts[:user] || opts[:group])
       end
       runner.execute do |opts|
         queues = (opts[:queues] ? opts[:queues].split(',') : nil) rescue nil
+        verify_require_path(opts[:require]) # now as the -u user, if any
         load_environment(opts[:require], opts[:environment])
         Backburner.work(queues)
       end
     end
 
     protected
+
+      # Exits with an error if the -r path isn't there. Before dante switches to -u or -G
+      # (switching), a path this user can't reach may be one that they can.
+      def self.verify_require_path(path, switching = false)
+        File.stat(path) if path
+      rescue SystemCallError => ex
+        return if switching && ex.is_a?(Errno::EACCES)
+        abort "Backburner: require path does not exist or can't be read: #{path}"
+      end
 
       def self.load_environment(file = nil, environment = nil)
         file ||= "."

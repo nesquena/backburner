@@ -75,6 +75,41 @@ describe "Backburner::CLI" do
     assert_raises(Errno::ESRCH) { Process.kill(0, pid) }
   end
 
+  it "leaves a -r path that the starting user can't reach to the -u user" do
+    app = File.join(@dir, 'app.rb')
+    File.write(app, "puts 'loaded'; exit 0\n")
+    # app.rb can't be reached until dante has switched user, which here needs no root
+    File.write(File.join(@dir, 'hide_app.rb'), <<-RUBY)
+      require 'dante'
+      $hidden = #{app.inspect}
+      File.singleton_class.prepend(Module.new do
+        def stat(path)
+          path == $hidden ? raise(Errno::EACCES, path) : super
+        end
+
+        def exist?(path)
+          path != $hidden && super
+        end
+      end)
+      Dante::Runner.prepend(Module.new { def switch_user(*) $hidden = nil end })
+    RUBY
+    env = { 'RUBYOPT' => "-r#{File.join(@dir, 'hide_app.rb')} #{ENV['RUBYOPT']}" }
+
+    out, err, status = run_cli('-r', app, '-u', 'nobody', :env => env)
+    assert status.success?, "expected the app to load as the -u user, stderr: #{err}"
+    assert_includes out, 'loaded'
+
+    out, err, status = run_cli('-r', app, :env => env)
+    refute status.success?, "expected non-zero exit status without -u"
+    assert_includes err, app
+    refute_includes out, 'loaded'
+
+    File.delete(app)
+    _out, err, status = run_cli('-r', app, '-u', 'nobody', :env => env)
+    refute status.success?, "expected non-zero exit status when the -u user finds nothing there"
+    assert_includes err, app
+  end
+
   it "loads a plain Ruby file given by relative or absolute path with -r" do
     marker = File.join(@dir, 'loaded.txt')
     env_file = File.join(@dir, 'worker_env.rb')
