@@ -1,8 +1,8 @@
 # CHANGELOG
 
-## Unreleased
+## Version 1.10.0 (Dec 23 2026)
 
-* `backburner -r PATH` now exits with an error when there is nothing to load at `PATH`: no file there, and no folder with a Rails or Padrino app. Before, it started a worker with nothing loaded. If a script of yours passes such a path, correct it or remove `-r`. With `-u` or `-G`, the path is checked after switching user, so with `-d` too the error is only in the log and the command still exits with status 0. `-k` still stops the daemon whatever `-r` says
+* `backburner -r PATH` now exits with an error when there is nothing to load at `PATH`: no file there, and no folder with a Rails or Padrino app. Before, it started a worker with nothing loaded. If a script of yours passes such a path, correct it or remove `-r`. With `-u` or `-G`, the path is checked after switching user, so with `-d` too the error is only in the log and the command still exits with status 0. `-k` still stops the daemon whatever `-r` says (#216)
 * Fix `NoMethodError` (`undefined method 'chr' for nil`) for a queue or job class name that starts with a hyphen or has two in a row. A leading hyphen is ignored, as a trailing one already was, so `-foo` uses the tube for `foo`. Hyphens in a row inside a queue name are kept, so `foo--bar` uses the same tube as `foo__bar` (in a job class name they are ignored). Other names keep their tubes (#215)
 
 ## Version 1.9.2 (Dec 2 2026)
