@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-* Fix `NoMethodError` in `Helpers#classify` (called by `dasherize`, `expand_tube_name`, and `constant_names`) when a queue or class name has a leading or consecutive hyphen (e.g. `"-foo"` or `"foo--bar"`): empty hyphen-separated segments are skipped, so `"-foo"` maps to `"foo"` and `"foo--bar"` maps to `"foo-bar"` (sharing tubes with `"foo"` and `"foo-bar"` respectively, as `dasherize` already does for trailing hyphens and underscores)
+* Fix `NoMethodError` (`undefined method 'chr' for nil`) for a queue or job class name that starts with a hyphen or has two in a row: the extra hyphens are ignored, as a trailing one already was, so `-foo` uses the tube for `foo` and `foo--bar` the tube for `foo-bar`. Other names keep their tubes (#215)
 
 ## Version 1.9.2 (Dec 2 2026)
 
