@@ -17,6 +17,11 @@ module Backburner
           options[:environment] = environment
         end
       end
+      runner.verify_options_hook = lambda do |opts|
+        next if opts.fetch(:kill, false) != false
+        req = opts[:require]
+        abort "Backburner: require path does not exist: #{req}" if req && !File.exist?(req)
+      end
       runner.execute do |opts|
         queues = (opts[:queues] ? opts[:queues].split(',') : nil) rescue nil
         load_environment(opts[:require], opts[:environment])

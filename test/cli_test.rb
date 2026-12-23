@@ -1,0 +1,131 @@
+require File.expand_path('../test_helper', __FILE__)
+require 'open3'
+require 'tmpdir'
+require 'fileutils'
+require 'backburner/cli'
+
+describe "Backburner::CLI" do
+  before do
+    @bin = File.expand_path('../../bin/backburner', __FILE__)
+    @lib = File.expand_path('../../lib', __FILE__)
+    @dir = Dir.mktmpdir('backburner-cli-test')
+    @pid_path = File.join(@dir, 'backburner.pid')
+    @log_path = File.join(@dir, 'backburner.log')
+  end
+
+  after do
+    if File.exist?(@pid_path)
+      pid = File.read(@pid_path).to_i
+      if pid > 0
+        Process.kill('KILL', pid) rescue Errno::ESRCH
+        sleep 0.1
+      end
+    end
+    FileUtils.rm_rf(@dir) if @dir && File.exist?(@dir)
+  end
+
+  def run_cli(*args, chdir: @dir, timeout: 5)
+    cmd = [RbConfig.ruby, '-I', @lib, @bin, *args]
+    stdout = stderr = nil
+    status = nil
+    Open3.popen3(*cmd, :chdir => chdir) do |stdin, out, err, wait_thr|
+      stdin.close
+      out_t = Thread.new { out.read }
+      err_t = Thread.new { err.read }
+      unless wait_thr.join(timeout)
+        Process.kill('KILL', wait_thr.pid) rescue Errno::ESRCH
+        wait_thr.join(2)
+        flunk "CLI did not exit within #{timeout}s: #{args.inspect}"
+      end
+      stdout = out_t.value
+      stderr = err_t.value
+      status = wait_thr.value
+    end
+    [stdout, stderr, status]
+  end
+
+  it "exits non-zero with a message on stderr naming the path when -r does not exist" do
+    missing = File.join(@dir, 'no', 'such', 'path.rb')
+    _stdout, stderr, status = run_cli('-r', missing, :timeout => 3)
+
+    refute status.success?, "expected non-zero exit status"
+    assert_includes stderr, missing
+  end
+
+  it "reports the missing -r path on stderr, exits non-zero, and leaves no daemon or pid file with -d" do
+    missing = File.join(@dir, 'missing_app.rb')
+    _stdout, stderr, status = run_cli('-d', '-r', missing, '-P', @pid_path, '-l', @log_path, :timeout => 5)
+
+    refute status.success?, "expected non-zero exit status with -d"
+    assert_includes stderr, missing
+    refute File.exist?(@pid_path), "expected no pid file to be created"
+  end
+
+  it "still stops a running daemon with -k even when -r names a path that does not exist" do
+    _out, _err, start_status = run_cli('-d', '-P', @pid_path, '-l', @log_path, :timeout => 10)
+    assert start_status.success?, "expected daemon to start without -r in an empty directory"
+    assert File.exist?(@pid_path)
+    pid = File.read(@pid_path).to_i
+    assert_operator pid, :>, 0
+
+    missing = File.join(@dir, 'no_such_app.rb')
+    _out, _err, stop_status = run_cli('-k', '-r', missing, '-P', @pid_path, :timeout => 10)
+    assert stop_status.success?, "expected -k to succeed even with a missing -r path"
+    refute File.exist?(@pid_path)
+    assert_raises(Errno::ESRCH) { Process.kill(0, pid) }
+  end
+
+  it "loads a plain Ruby file given by relative or absolute path with -r" do
+    marker = File.join(@dir, 'loaded.txt')
+    env_file = File.join(@dir, 'worker_env.rb')
+    File.write(env_file, "File.write(#{marker.inspect}, 'loaded'); exit 0\n")
+
+    _out, err, status = run_cli('-r', './worker_env.rb', :timeout => 5)
+    assert status.success?, "expected relative -r file to load, stderr: #{err}"
+    assert_equal 'loaded', File.read(marker)
+
+    File.delete(marker)
+    _out, err, status = run_cli('-r', env_file, :timeout => 5)
+    assert status.success?, "expected absolute -r file to load, stderr: #{err}"
+    assert_equal 'loaded', File.read(marker)
+  end
+
+  it "loads a Rails-shaped directory given with -r (including relative path)" do
+    app_dir = File.join(@dir, 'rails_app')
+    FileUtils.mkdir_p(File.join(app_dir, 'config'))
+    stub_lib = File.join(@dir, 'stub_lib')
+    FileUtils.mkdir_p(stub_lib)
+    File.write(File.join(stub_lib, 'rails.rb'), "module ::Rails; end\n")
+    marker = File.join(@dir, 'rails_loaded.txt')
+    File.write(File.join(app_dir, 'config', 'environment.rb'),
+      "File.write(#{marker.inspect}, ENV['RAILS_ENV'].to_s); exit 0\n")
+
+    cmd = [RbConfig.ruby, '-I', @lib, '-I', stub_lib, @bin, '-r', './rails_app', '-e', 'staging']
+    env = { 'RAILS_ENV' => nil }
+    Open3.popen3(env, *cmd, :chdir => @dir) do |stdin, out, err, wait_thr|
+      stdin.close
+      _o, e = out.read, err.read
+      assert wait_thr.join(5), "Rails -r CLI timed out"
+      assert wait_thr.value.success?, "expected Rails dir to load, stderr: #{e}"
+    end
+    assert_equal 'staging', File.read(marker)
+  end
+
+  it "loads a Padrino-shaped directory given with -r (including relative path)" do
+    app_dir = File.join(@dir, 'padrino_app')
+    FileUtils.mkdir_p(File.join(app_dir, 'config'))
+    marker = File.join(@dir, 'padrino_loaded.txt')
+    File.write(File.join(app_dir, 'config', 'boot.rb'),
+      "File.write(#{marker.inspect}, [ENV['PADRINO_ROOT'], ENV['RACK_ENV']].join(':')); exit 0\n")
+
+    cmd = [RbConfig.ruby, '-I', @lib, @bin, '-r', './padrino_app', '-e', 'production']
+    env = { 'RACK_ENV' => nil }
+    Open3.popen3(env, *cmd, :chdir => @dir) do |stdin, out, err, wait_thr|
+      stdin.close
+      _o, e = out.read, err.read
+      assert wait_thr.join(5), "Padrino -r CLI timed out"
+      assert wait_thr.value.success?, "expected Padrino dir to load, stderr: #{e}"
+    end
+    assert_equal './padrino_app:production', File.read(marker)
+  end
+end
