@@ -460,28 +460,29 @@ describe "Backburner::Helpers module" do
     end
     after { Backburner.configure { |config| config.retry_delay_proc = @original_retry_delay_proc } }
 
-    # Rather than compare Procs execute them and compare the output
+    # Rather than compare Procs execute them and compare the output, with numbers
+    # for which these two and the default proc all give different results
     it "supports proc retry_delay_proc" do
-      assert_equal @override_delay_proc.call(2, 1), resolve_retry_delay_proc(@override_delay_proc).call(2, 1)
+      assert_equal @override_delay_proc.call(2, 2), resolve_retry_delay_proc(@override_delay_proc).call(2, 2)
     end
 
     it "supports classes which respond to queue_retry_delay_proc" do
       job = stub(:queue_retry_delay_proc => @override_delay_proc)
-      assert_equal @override_delay_proc.call(2, 1), resolve_retry_delay_proc(job).call(2, 1)
+      assert_equal @override_delay_proc.call(2, 2), resolve_retry_delay_proc(job).call(2, 2)
     end
 
     it "supports classes which return null queue_retry_delay_proc" do
       job = stub(:queue_retry_delay_proc => nil)
-      assert_equal @original_retry_delay_proc.call(2, 1), resolve_retry_delay_proc(job).call(2, 1)
+      assert_equal @config_retry_delay_proc.call(2, 2), resolve_retry_delay_proc(job).call(2, 2)
     end
 
     it "supports classes which don't respond to queue_retry_delay_proc" do
       job = stub(:fake => true)
-      assert_equal @original_retry_delay_proc.call(2, 1), resolve_retry_delay_proc(job).call(2, 1)
+      assert_equal @config_retry_delay_proc.call(2, 2), resolve_retry_delay_proc(job).call(2, 2)
     end
 
     it "supports default retry_delay_proc for null values" do
-      assert_equal @original_retry_delay_proc.call(2, 1), resolve_retry_delay_proc(nil).call(2, 1)
+      assert_equal @config_retry_delay_proc.call(2, 2), resolve_retry_delay_proc(nil).call(2, 2)
     end
   end # resolve_retry_delay_proc
 end
