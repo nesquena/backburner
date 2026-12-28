@@ -13,6 +13,7 @@ describe "Backburner tasks" do
           worker = options[:worker]
           settings = [:threads_number, :garbage_after].map { |name| worker.send(name) if worker.respond_to?(name) }
           puts [queues, worker, *settings].inspect
+          Rake::Task[:environment].reenable # so that it shows for each task that loads it
         end
         task(:environment) { puts 'environment' }
       RUBY
@@ -29,9 +30,13 @@ describe "Backburner tasks" do
     assert_equal [
       'environment',
       '[["foo", "bar:2"], nil, nil, nil]',
+      'environment',
       '[["foo", "bar:2"], Backburner::Workers::Simple, nil, nil]',
+      'environment',
       '[["foo", "bar:2"], Backburner::Workers::Forking, nil, nil]',
+      'environment',
       '[["foo", "bar:2"], Backburner::Workers::ThreadsOnFork, 3, 7]',
+      'environment',
       '[["foo", "bar:2"], Backburner::Workers::Threading, 3, nil]'
     ], run_tasks(tasks, 'QUEUE' => 'foo,bar:2', 'THREADS' => '3', 'GARBAGE' => '7')
   end
@@ -40,6 +45,7 @@ describe "Backburner tasks" do
     assert_equal [
       'environment',
       '[nil, Backburner::Workers::ThreadsOnFork, nil, nil]',
+      'environment',
       '[nil, Backburner::Workers::Threading, nil, nil]'
     ], run_tasks(%w(backburner:threads_on_fork:work backburner:threading:work))
   end
