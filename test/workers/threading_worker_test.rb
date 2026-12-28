@@ -28,6 +28,17 @@ describe "Backburner::Workers::Threading worker" do
       capture_stdout { worker.prepare }
       assert_equal ::Concurrent.processor_count, worker.instance_variable_get("@thread_pools")["demo.test.foo"].max_length
     end
+
+    it "uses the class's threads_number for a queue without a limit of its own" do
+      threads_number = @worker_class.threads_number
+      @worker_class.threads_number = ::Concurrent.processor_count + 2
+      worker = @worker_class.new(%w(foo bar:1))
+      capture_stdout { worker.prepare }
+      pools = worker.instance_variable_get("@thread_pools")
+      assert_equal [::Concurrent.processor_count + 2, 1], [pools["demo.test.foo"].max_length, pools["demo.test.bar"].max_length]
+    ensure
+      @worker_class.threads_number = threads_number
+    end
   end # prepare
 
   describe "for process_tube_names method" do

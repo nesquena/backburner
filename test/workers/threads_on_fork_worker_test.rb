@@ -124,6 +124,17 @@ describe "Backburner::Workers::ThreadsOnFork module" do
     end # all read
   end # prepare
 
+  describe "for on_reconnect method" do
+    it "should watch its tube again" do
+      worker = @worker_class.new(["foo"])
+      worker.watch_tube("demo.test.foo", worker.connection)
+      worker.connection.reconnect!
+      assert_equal ["demo.test.foo"], worker.connection.tubes.watched.map(&:name)
+    ensure
+      worker.connection.close if worker
+    end
+  end # on_reconnect
+
   describe "forking and threading" do
 
     it "start should call fork_and_watch for each tube" do

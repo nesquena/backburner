@@ -116,16 +116,21 @@ describe "Backburner::Workers::Simple module" do
       assert_equal 0, $worker_test_count
     end # fail, runtime error
 
-    it "should work an invalid job parsed" do
-      Beaneater::Tubes.any_instance.expects(:reserve).returns(stub(:body => "{%$^}", :bury => true))
+    it "should bury a job whose body can't be parsed" do
+      clear_jobs!('foo.bar.invalid')
+      worker = @worker_class.new('foo.bar.invalid')
+      tube = worker.connection.tubes["demo.test.foo.bar.invalid"]
+      tube.put("{%$^}")
       out = silenced(2) do
-        worker = @worker_class.new('foo.bar')
         worker.prepare
         worker.work_one_job
       end
       assert_match(/Exception Backburner::Job::JobFormatInvalid/, out)
       assert_equal 0, $worker_test_count
-    end # fail, runtime error
+      assert_equal [1, 0], [tube.stats.current_jobs_buried, tube.stats.current_jobs_reserved]
+    ensure
+      clear_jobs!('foo.bar.invalid')
+    end # fail, invalid body
 
     it "should work for an async job" do
       clear_jobs!('foo.bar')
@@ -296,6 +301,26 @@ describe "Backburner::Workers::Simple module" do
       end
     ensure
       conn.close if conn
+      clear_jobs!('foo.bar')
+    end
+
+    it "should retry after retry_delay when the retry_delay_proc raises" do
+      clear_jobs!('foo.bar')
+      Backburner.configure do |config|
+        config.max_job_retries = 1
+        config.retry_delay = 7
+        config.retry_delay_proc = lambda { |min_retry_delay, num_retries| raise "no delay" }
+      end
+      id = @worker_class.enqueue(TestConfigurableRetryJob, [5], :queue => 'foo.bar')[:id]
+      worker = @worker_class.new('foo.bar')
+      out = silenced(5) do
+        worker.prepare
+        worker.work_one_job
+      end
+      assert_match(/attempt 1 of 2, retrying in 7s/, out)
+      stats = worker.connection.jobs.find(id).stats
+      assert_equal [7, 'delayed'], [stats.delay, stats.state]
+    ensure
       clear_jobs!('foo.bar')
     end
 

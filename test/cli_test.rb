@@ -173,6 +173,16 @@ describe "Backburner::CLI" do
     assert_equal './padrino_app:custom', File.read(marker)
   end
 
+  it "works only the queues given with -q, and leaves the choice to the worker without it" do
+    app = File.join(@dir, 'app.rb')
+    File.write(app, "def Backburner.work(*queues) puts queues.inspect end\n")
+    [[%w(-q alpha,beta), [["alpha", "beta"]]], [[], [nil]]].each do |args, expected|
+      out, err, status = run_cli('-r', app, *args)
+      assert status.success?, "expected the worker to start, stderr: #{err}"
+      assert_includes out.lines.map(&:chomp), expected.inspect
+    end
+  end
+
   it "loads the app in the current folder without -r" do
     FileUtils.mkdir_p(File.join(@dir, 'app', 'config'))
     File.write(File.join(@dir, 'app', 'config', 'boot.rb'), "puts 'loaded'; exit 0\n")

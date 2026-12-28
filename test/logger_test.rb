@@ -10,8 +10,7 @@ describe "Backburner::Logger module" do
 
   describe "for log_info method" do
     it "prints out to std out" do
-      output = capture_stdout { log_info("foo") }
-      assert_equal "foo\n", output
+      assert_output("foo\n", "") { log_info("foo") }
     end
 
     it "can be configured to log to logger" do
@@ -27,8 +26,7 @@ describe "Backburner::Logger module" do
 
   describe "for log_error method" do
     it "prints out to std err" do
-      output = capture_stdout { log_error("bar") }
-      assert_equal "bar\n", output
+      assert_output("", "bar\n") { log_error("bar") }
     end
 
     it "can be configured to log to logger" do
@@ -44,8 +42,7 @@ describe "Backburner::Logger module" do
 
   describe "for log_warn method" do
     it "prints out to std err" do
-      output = capture_stdout { log_warn("baz") }
-      assert_equal "baz\n", output
+      assert_output("", "baz\n") { log_warn("baz") }
     end
 
     it "can be configured to log to logger" do

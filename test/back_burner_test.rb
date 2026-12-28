@@ -59,6 +59,13 @@ describe "Backburner module" do
   end # work!
 
   describe "for configuration" do
+    it "has the defaults that queued jobs, retries and enqueue connections rely on" do
+      config = Backburner::Configuration.new # this file's own configuration sets its tube_namespace
+      assert_equal "backburner.worker.queue", config.tube_namespace
+      assert_equal 60, config.enqueue_connection_max_idle
+      assert_equal [5, 6, 13], [0, 1, 2].map { |num_retries| config.retry_delay_proc.call(config.retry_delay, num_retries) }
+    end
+
     it "remembers the tube_namespace" do
       assert_equal "demo.test", Backburner.configuration.tube_namespace
     end
