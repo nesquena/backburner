@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: ['2.7', '3.0', '3.1', '3.2', '3.3', '3.4', '4.0']
+        ruby-version: ['2.7', '3.0', '3.1', '3.2', '3.3', '3.4', '4.0', '4.1']
         activejob-version: [''] # the newest the Ruby version allows
         frozen-string-literals: [false]
         include:
@@ -46,7 +46,7 @@ jobs:
       run: make CFLAGS='-std=gnu17 -Wno-error=discarded-qualifiers'
       working-directory: beanstalkd-1.13
     - name: Set up Ruby
-      uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+      uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
       with:
         ruby-version: ${{ matrix.ruby-version }}
         bundler-cache: true # runs 'bundle install' and caches installed gems automatically
